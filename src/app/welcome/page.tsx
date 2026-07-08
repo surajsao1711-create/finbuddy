@@ -46,12 +46,12 @@ export default function WelcomePage() {
     if (currentSlide < slides.length - 1) {
       setCurrentSlide(currentSlide + 1);
     } else {
-      router.push("/dashboard");
+      router.push("/login");
     }
   };
 
   const handleSkip = () => {
-    router.push("/dashboard");
+    router.push("/login");
   };
 
   const slide = slides[currentSlide];

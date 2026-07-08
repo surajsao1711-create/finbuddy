@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { ChatMessage } from "@/types";
 import { generateId } from "@/lib/utils";
+import { chatService } from "@/services/chat.service";
 import { getAiResponse } from "@/mock/chat";
 
 interface ChatState {
@@ -15,42 +16,69 @@ export const useChatStore = create<ChatState>((set, get) => ({
     {
       id: "welcome",
       role: "assistant",
-      content: "Hey Ankit! 👋 I'm your FinBuddy AI companion. I can help you track spending, split bills, find savings opportunities, and build better financial habits.\n\nWhat would you like to know today?",
+      content:
+        "Hey Ankit! 👋 I'm your FinBuddy AI companion. I can help you track spending, split bills, find savings opportunities, and build better financial habits.\n\nWhat would you like to know today?",
       timestamp: new Date(),
     },
   ],
   isTyping: false,
-  
-  sendMessage: (content) => {
+
+  sendMessage: async (content) => {
     const userMessage: ChatMessage = {
       id: generateId(),
       role: "user",
       content,
       timestamp: new Date(),
     };
-    
+
     set((state) => ({
       messages: [...state.messages, userMessage],
       isTyping: true,
     }));
-    
-    // Simulate AI typing delay
-    setTimeout(() => {
-      const response = getAiResponse(content);
+
+    try {
+      // Try real API first
+      const token = typeof window !== "undefined" ? localStorage.getItem("finbuddy-token") : null;
+
+      let responseText: string;
+
+      if (token) {
+        const response = await chatService.sendMessage(content);
+        responseText = response.message;
+      } else {
+        // Fallback to mock when not authenticated
+        await new Promise((r) => setTimeout(r, 1500 + Math.random() * 1000));
+        responseText = getAiResponse(content);
+      }
+
       const aiMessage: ChatMessage = {
         id: generateId(),
         role: "assistant",
-        content: response,
+        content: responseText,
         timestamp: new Date(),
       };
-      
+
       set((state) => ({
         messages: [...state.messages, aiMessage],
         isTyping: false,
       }));
-    }, 1500 + Math.random() * 1000);
+    } catch (err) {
+      // Fallback to mock on API error
+      const fallbackResponse = getAiResponse(content);
+      const aiMessage: ChatMessage = {
+        id: generateId(),
+        role: "assistant",
+        content: fallbackResponse,
+        timestamp: new Date(),
+      };
+
+      set((state) => ({
+        messages: [...state.messages, aiMessage],
+        isTyping: false,
+      }));
+    }
   },
-  
+
   clearChat: () =>
     set({
       messages: [
